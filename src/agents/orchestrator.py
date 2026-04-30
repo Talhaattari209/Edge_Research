@@ -64,6 +64,10 @@ class AgentState:
     sentinel_decision: Any = None         # SentinelDecision
     effective_risk_bps: int = 50
 
+    # Portfolio overlay (populated by SENTINEL_NODE via PortfolioOverlay)
+    overlay_decision: Any = None          # OverlayDecision
+    overlay_blocked:  bool = False
+
     # Execution (populated by EXECUTE_NODE)
     order_result:  Any = None             # OrderResult
     trade_id:      str = ""
@@ -156,15 +160,18 @@ def signal_node(state: AgentState, config: dict) -> AgentState:
 
 def sentinel_node(state: AgentState, config: dict) -> AgentState:
     """
-    Runs Sentinel health check.
-    Populates: state.sentinel_decision, state.effective_risk_bps
+    Runs Sentinel health check + Phase 5 Portfolio Overlay gate.
+    Populates: state.sentinel_decision, state.effective_risk_bps,
+               state.overlay_decision, state.overlay_blocked
 
-    Also runs:
-    - Correlation mask (rejects if correlated with open positions)
-    - News filter (reduces risk or blocks entry near Red Folder events)
+    Gate order:
+      1. Sentinel CUSUM/MDD health check
+      2. Portfolio Overlay (correlation mask + HRP weight + regime scaling)
+      3. effective_risk_bps = min(sentinel_risk, overlay_risk)
     """
-    from src.agents.sentinel import evaluate, correlation_mask_check
+    from src.agents.sentinel import evaluate
     from src.connectors.trade_logger import fetch_recent_trades, compute_equity_curve
+    from src.portfolio.portfolio_overlay import get_overlay
 
     intent = state.active_intent
     if intent is None:
@@ -175,11 +182,11 @@ def sentinel_node(state: AgentState, config: dict) -> AgentState:
     recent   = fetch_recent_trades(setup_id, source=state.mode)
     equity   = compute_equity_curve(source=state.mode)
 
+    import pandas as pd
     if equity.empty:
-        import pandas as pd
         equity = pd.Series([10000.0])
 
-    # Sentinel health evaluation
+    # ── 1. Sentinel health evaluation ────────────────────────────────────
     decision = evaluate(
         strategy_version_id=f"{setup_id}_v1",
         recent_trades=recent,
@@ -187,22 +194,58 @@ def sentinel_node(state: AgentState, config: dict) -> AgentState:
         backtest_mdd=config.get("backtest_mdd", 0.08),
         backtest_sharpe=config.get("backtest_sharpe", 1.0),
     )
-    state.sentinel_decision = decision
+    state.sentinel_decision  = decision
     state.effective_risk_bps = decision.risk_bps
 
     logger.info(f"[SENTINEL] action={decision.action_type} | "
                 f"risk={decision.risk_bps}bps | health={decision.health_score:.2f}")
 
-    # Hard-cut: block execution
+    # Hard-cut: block execution immediately
     if decision.action_type == "hard_cut":
-        state.active_intent = None
+        state.active_intent  = None
+        state.overlay_blocked = True
         state.notes = "BLOCKED by Sentinel: hard_cut"
         return state
 
-    # Correlation mask
-    open_pos_symbols = [p.symbol for p in config.get("broker", object()).get_positions()
-                        if hasattr(config.get("broker", object()), "get_positions")
-                        and callable(getattr(config.get("broker", object()), "get_positions", None))]
+    # ── 2. Portfolio overlay gate ─────────────────────────────────────────
+    broker  = config.get("broker")
+    account_equity = broker.get_account().equity if broker else 10000.0
+    overlay = get_overlay(equity=account_equity,
+                          base_risk_bps=decision.risk_bps)
+
+    # Feed latest price into overlay for correlation tracking
+    try:
+        if broker:
+            from config.settings import SYMBOL_MAP
+            mt5_sym = SYMBOL_MAP.get(state.symbol, {}).get("mt5") or state.symbol
+            tick = broker.get_tick(mt5_sym)
+            price = tick.get("last") or tick.get("ask") or 1.0
+            overlay.update_price(state.symbol, price)
+
+        # Update regime and drawdown from fetched features
+        htf = state.htf_df
+        if htf is not None and not htf.empty and "regime_tag" in htf.columns:
+            overlay.update_regime(state.symbol, str(htf["regime_tag"].iloc[-1]))
+        if decision:
+            overlay.update_drawdown(state.symbol, -abs(decision.current_dd))
+    except Exception as e:
+        logger.debug(f"[SENTINEL] Overlay price update error: {e}")
+
+    overlay_dec = overlay.check(state.symbol)
+    state.overlay_decision = overlay_dec
+
+    if not overlay_dec.allowed:
+        state.active_intent  = None
+        state.overlay_blocked = True
+        state.notes = f"BLOCKED by Portfolio Overlay: {overlay_dec.block_reason}"
+        logger.warning(f"[OVERLAY] Blocked {state.symbol}: {overlay_dec.block_reason}")
+        return state
+
+    # ── 3. Final effective risk = min of both guardrails ─────────────────
+    state.effective_risk_bps = min(decision.risk_bps, overlay_dec.final_risk_bps)
+    logger.info(f"[OVERLAY] Allowed | risk={state.effective_risk_bps}bps | "
+                f"deleverage={overlay_dec.deleverage_mult:.2f} | "
+                f"regime={overlay_dec.regime_mult:.2f}")
 
     return state
 
@@ -350,18 +393,25 @@ def diagnostic_node(state: AgentState, config: dict) -> AgentState:
 # Graph builder
 # ─────────────────────────────────────────────────────────────────────────────
 
-def build_graph(broker, best_params: dict | None = None, backtest_metrics: dict | None = None):
+def build_graph(
+    broker,
+    best_params: dict | None = None,
+    backtest_metrics: dict | None = None,
+    portfolio_overlay=None,
+):
     """
     Build the LangGraph StateGraph for the orchestrator.
+    Phase 5: portfolio_overlay is now wired into sentinel_node.
 
     Uses langgraph if installed; falls back to a sequential runner.
     """
     shared_config = {
-        "broker":           broker,
-        "best_params":      best_params or {},
-        "backtest_metrics": backtest_metrics or {},
-        "backtest_mdd":     0.08,
-        "backtest_sharpe":  1.0,
+        "broker":            broker,
+        "best_params":       best_params or {},
+        "backtest_metrics":  backtest_metrics or {},
+        "backtest_mdd":      0.08,
+        "backtest_sharpe":   1.0,
+        "portfolio_overlay": portfolio_overlay,
     }
 
     try:
