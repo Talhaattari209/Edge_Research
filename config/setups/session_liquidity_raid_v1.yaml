@@ -1,0 +1,69 @@
+# Setup 3: Session Liquidity Raid (London/NY Open Fade)
+# ======================================================
+version: "1.0"
+setup_id: "session_liquidity_raid_v1"
+status: "research"
+description: "Fades the session open liquidity trap (Power of 3: Accumulate, Manipulate, Distribute)"
+
+# ── HTF Bias: Session-relative (no trend filter) ───────────────────────────
+htf:
+  timeframe: "H1"
+  bias_method: "session_relative"  # No trend bias — purely session-driven
+  required_bias: "any"
+
+# ── Zone: Asia Range + PDH/PDL ─────────────────────────────────────────────
+zone:
+  type: "session_hl"
+  asia_window_utc: ["00:00", "07:00"]
+  pdh_pdl: true                    # Also maps Previous Day High/Low
+  zone_timeframe: "H1"             # Computed on H1 bars
+
+# ── Trigger: Session Sweep + Reverse FVG ───────────────────────────────────
+trigger:
+  timeframe: "M5"
+  method: "session_sweep_fvg"
+  killzone_utc:                    # ONLY valid in these windows (UTC)
+    london_open: ["07:30", "09:30"]
+    ny_open:     ["13:30", "15:30"]
+  sweep_min_pips: 5                # Sweep must pierce > 5 pips beyond zone
+  sweep_max_pips: 20               # Sweep must NOT exceed 20 pips (not a breakout)
+  reverse_fvg_required: true       # Entry on first M5 FVG in opposite direction
+  entry_type: "limit"              # Limit at FVG entry level
+
+# ── Risk / Execution ───────────────────────────────────────────────────────
+risk:
+  sl_method: "raid_high_low"       # SL above/below the raid extreme
+  sl_buffer_pips: 3                # 3 pips beyond raid point
+  sl_atr_fallback_multiplier: 1.5
+  tp1_target: "opposite_session_side"  # Asia Low if swept High; Asia High if swept Low
+  tp1_rr_fallback: 1.5
+  tp2_rr: 2.5
+  partial_exit_pct: [0.60, 0.20, 0.20]
+  entry_type: "limit"
+  max_holding_bars: 24             # Session trades must resolve within 24 M15 bars (6h)
+
+# ── Filters ────────────────────────────────────────────────────────────────
+filters:
+  news_buffer_minutes: 0           # Post-news wick ONLY — no buffer needed
+  adr_pct_filled_max: 0.70         # Don't take if 70% of daily range already done
+  session_whitelist: ["london", "ny", "overlap"]
+  required_regime: ["Low-Vol-Trend", "High-Vol-Trend", "Mean-Reversion", "Cycle-Dominant"]
+  blocked_regime: ["Choppy"]       # Only block in choppy — session fades work in ranging too
+
+# ── Optuna Search Space ────────────────────────────────────────────────────
+optuna_space:
+  sweep_min_pips:  {type: float, low: 3.0,  high: 10.0}
+  sweep_max_pips:  {type: float, low: 15.0, high: 35.0}
+  sl_buffer_pips:  {type: float, low: 1.0,  high: 6.0}
+  tp1_rr_fallback: {type: float, low: 1.0,  high: 2.5}
+  tp2_rr:          {type: float, low: 2.0,  high: 4.0}
+  max_holding_bars:{type: int,   low: 12,   high: 48}
+
+# ── Safe-to-Trade Gates ────────────────────────────────────────────────────
+safe_to_trade:
+  min_sharpe_is: 0.8
+  min_stability_ratio: 0.5
+  max_drawdown_pct: 0.15
+  min_oos_trades: 30
+  min_factor_ic: 0.02
+  min_factor_t_stat: 2.0

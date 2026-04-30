@@ -1,0 +1,70 @@
+# Setup 2: Regime Shift (D1 Bias + H1 OB + M5 Fractal CHoCH)
+# ============================================================
+version: "1.0"
+setup_id: "regime_shift_v1"
+status: "research"
+description: "Captures the precise moment a Daily retracement ends and the major trend resumes at an H1 institutional OB"
+
+# ── HTF Bias (D1) ──────────────────────────────────────────────────────────
+htf:
+  timeframe: "D1"
+  bias_method: "ema_hurst"
+  ema_period: 50                   # Price > EMA50 → bullish
+  hurst_period: 20
+  hurst_threshold: 0.55            # Hurst > 0.55 → trending regime
+  required_bias: "any"
+
+# ── Zone: H1 Order Block ───────────────────────────────────────────────────
+zone:
+  type: "ob"
+  timeframe: "H1"
+  volume_z_threshold: 2.0          # OB must have volume Z-score > 2 (institutional)
+  volume_lookback: 20
+  price_must_enter_zone: true      # Price must be inside OB range to arm trigger
+
+# ── Trigger: M5 CHoCH ──────────────────────────────────────────────────────
+trigger:
+  timeframe: "M5"
+  method: "choch"
+  displacement_body_pct: 0.70      # Candle body > 70% of total range
+  entry_type: "market"             # Market order on displacement candle close
+
+# ── Risk / Execution ───────────────────────────────────────────────────────
+risk:
+  sl_method: "ob_boundary"
+  sl_buffer_pips: 2                # 2 pips below H1 OB zone bottom
+  sl_atr_fallback_multiplier: 2.0  # If OB boundary undefined, use 2× ATR
+  tp1_target: "trailing_h1_fractal"  # Trailing stop on H1 fractal lows
+  tp1_rr_fallback: 2.0
+  tp2_target: "d1_high"            # Final target at D1 structural high
+  tp2_rr: 3.5
+  partial_exit_pct: [0.60, 0.20, 0.20]
+  entry_type: "market"
+  max_holding_bars: 72             # D1 target — allow up to 72 H1 bars
+
+# ── Filters ────────────────────────────────────────────────────────────────
+filters:
+  news_buffer_minutes: 60
+  min_adr_pct_filled: 0.0
+  max_adr_pct_filled: 0.70
+  session_whitelist: ["london", "ny", "overlap"]
+  required_regime: ["Low-Vol-Trend", "High-Vol-Trend"]
+  blocked_regime: ["Choppy", "Random-Walk", "Mean-Reversion"]
+
+# ── Optuna Search Space ────────────────────────────────────────────────────
+optuna_space:
+  ema_period:            {type: int,   low: 20,   high: 100}
+  hurst_threshold:       {type: float, low: 0.50, high: 0.70}
+  volume_z_threshold:    {type: float, low: 1.5,  high: 3.5}
+  displacement_body_pct: {type: float, low: 0.55, high: 0.85}
+  sl_buffer_pips:        {type: float, low: 1.0,  high: 5.0}
+  tp2_rr:                {type: float, low: 2.5,  high: 5.0}
+
+# ── Safe-to-Trade Gates ────────────────────────────────────────────────────
+safe_to_trade:
+  min_sharpe_is: 0.8
+  min_stability_ratio: 0.5
+  max_drawdown_pct: 0.15
+  min_oos_trades: 30
+  min_factor_ic: 0.02
+  min_factor_t_stat: 2.0

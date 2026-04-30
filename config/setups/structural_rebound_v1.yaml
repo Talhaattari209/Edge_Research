@@ -1,0 +1,72 @@
+# Setup 1: Structural Rebound (H4/M15 Imbalance Fill)
+# ======================================================
+# Versioned config for the signal engine and backtester.
+# All thresholds must be floats/ints — no discretion allowed.
+# Version bump required for any parameter change in production.
+
+version: "1.0"
+setup_id: "structural_rebound_v1"
+status: "research"        # research | validated | paper_live | active | decaying | retired
+description: "Captures high-probability trend continuation when price re-balances an H4 FVG imbalance"
+
+# ── HTF Bias (H4) ──────────────────────────────────────────────────────────
+htf:
+  timeframe: "H4"
+  bias_method: "bos"           # Break of Structure
+  bos_lookback_bars: 50
+  required_bias: "any"         # "long" | "short" | "any" (both directions valid)
+
+# ── Zone: H4 FVG ───────────────────────────────────────────────────────────
+zone:
+  type: "fvg"
+  timeframe: "H4"
+  min_size_atr_multiplier: 1.5     # FVG must be ≥ 1.5× ATR to be "Institutional"
+  entry_level_pct: 0.50            # Enter when price touches 50% (equilibrium) of FVG
+  price_tolerance_atr: 0.5         # Price must be within 0.5× ATR of FVG mid
+
+# ── Trigger: M15 Internal Sweep ────────────────────────────────────────────
+trigger:
+  timeframe: "M15"
+  method: "internal_sweep"
+  direction: "opposite_to_sweep"   # Bull setup: sweep low then recover
+  recovery_bars: 2                 # Must close back above sweep low within 2 bars
+  entry_type: "limit"              # Limit order at trigger candle close
+
+# ── Risk / Execution ───────────────────────────────────────────────────────
+risk:
+  sl_method: "atr"
+  sl_atr_multiplier: 2.0
+  sl_alt: "fvg_bottom"             # Use bottom of FVG if closer than 2× ATR
+  tp1_target: "htf_structural_high"  # TP1: H4 structural high (run to liquidity)
+  tp1_rr_fallback: 1.5             # If structural level unavailable, use 1.5:1 R/R
+  tp2_rr: 2.5                      # TP2 always at 2.5:1
+  partial_exit_pct: [0.60, 0.20, 0.20]  # 60% at TP1, 20% at TP2, 20% trail
+  entry_type: "limit"
+  max_holding_bars: 48             # Close if not resolved in 48 H4 bars
+
+# ── Filters ────────────────────────────────────────────────────────────────
+filters:
+  news_buffer_minutes: 30
+  min_adr_pct_filled: 0.0          # No ADR restriction for this setup
+  max_adr_pct_filled: 0.80         # Avoid entries when 80% of daily range already done
+  session_whitelist: ["london", "ny", "overlap"]
+  required_regime: ["Low-Vol-Trend", "High-Vol-Trend", "Cycle-Dominant"]
+  blocked_regime: ["Choppy", "Random-Walk"]
+
+# ── Optuna Search Space ────────────────────────────────────────────────────
+optuna_space:
+  bos_lookback_bars:      {type: int,   low: 20,   high: 100}
+  min_size_atr_multiplier:{type: float, low: 1.0,  high: 3.0}
+  entry_level_pct:        {type: float, low: 0.40, high: 0.65}
+  sl_atr_multiplier:      {type: float, low: 1.5,  high: 3.5}
+  tp1_rr_fallback:        {type: float, low: 1.0,  high: 2.5}
+  tp2_rr:                 {type: float, low: 2.0,  high: 4.0}
+
+# ── Safe-to-Trade Gates ────────────────────────────────────────────────────
+safe_to_trade:
+  min_sharpe_is: 0.8
+  min_stability_ratio: 0.5
+  max_drawdown_pct: 0.15
+  min_oos_trades: 30
+  min_factor_ic: 0.02
+  min_factor_t_stat: 2.0

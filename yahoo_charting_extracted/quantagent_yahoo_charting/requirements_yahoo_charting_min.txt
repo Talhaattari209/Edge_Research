@@ -1,0 +1,9 @@
+flask
+yfinance
+pandas
+numpy
+matplotlib
+mplfinance
+scipy
+TA-Lib
+requests

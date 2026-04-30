@@ -1,0 +1,16 @@
+duckdb
+pandas
+pyarrow
+yfinance
+numpy
+gymnasium
+stable-baselines3
+scikit-learn
+optuna
+evidently
+vectorbt
+quantstats
+langchain
+langgraph
+pydantic>=2.0
+python-dotenv

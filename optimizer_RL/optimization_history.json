@@ -1,0 +1,152 @@
+{
+    "MACDStrategy": {
+        "tested_params": [
+            {
+                "params": {
+                    "fast_length": 17,
+                    "slow_length": 73,
+                    "macd_length": 6
+                },
+                "params_str": "{\"fast_length\": 17, \"macd_length\": 6, \"slow_length\": 73}",
+                "metrics": {
+                    "sharpe": 0.0,
+                    "pnl": 188.24,
+                    "max_drawdown": 0.0,
+                    "total_trades": 1
+                }
+            },
+            {
+                "params": {
+                    "fast_length": 9,
+                    "slow_length": 92,
+                    "macd_length": 30
+                },
+                "params_str": "{\"fast_length\": 9, \"macd_length\": 30, \"slow_length\": 92}",
+                "metrics": {
+                    "sharpe": 0.0,
+                    "pnl": 121.19,
+                    "max_drawdown": 0.0,
+                    "total_trades": 1
+                }
+            },
+            {
+                "params": {
+                    "fast_length": 6,
+                    "slow_length": 31,
+                    "macd_length": 7
+                },
+                "params_str": "{\"fast_length\": 6, \"macd_length\": 7, \"slow_length\": 31}",
+                "metrics": {
+                    "sharpe": 0.0,
+                    "pnl": 211.44,
+                    "max_drawdown": 0.0,
+                    "total_trades": 1
+                }
+            },
+            {
+                "params": {
+                    "fast_length": 12,
+                    "slow_length": 95,
+                    "macd_length": 22
+                },
+                "params_str": "{\"fast_length\": 12, \"macd_length\": 22, \"slow_length\": 95}",
+                "metrics": {
+                    "sharpe": 0.0,
+                    "pnl": 121.19,
+                    "max_drawdown": 0.0,
+                    "total_trades": 1
+                }
+            },
+            {
+                "params": {
+                    "fast_length": 12,
+                    "slow_length": 58,
+                    "macd_length": 8
+                },
+                "params_str": "{\"fast_length\": 12, \"macd_length\": 8, \"slow_length\": 58}",
+                "metrics": {
+                    "sharpe": 0.0,
+                    "pnl": 193.09,
+                    "max_drawdown": 0.0,
+                    "total_trades": 1
+                }
+            },
+            {
+                "params": {
+                    "fast_length": 24,
+                    "slow_length": 52,
+                    "macd_length": 28
+                },
+                "params_str": "{\"fast_length\": 24, \"macd_length\": 28, \"slow_length\": 52}",
+                "metrics": {
+                    "sharpe": 0.0,
+                    "pnl": 121.19,
+                    "max_drawdown": 0.0,
+                    "total_trades": 1
+                }
+            },
+            {
+                "params": {
+                    "fast_length": 30,
+                    "slow_length": 93,
+                    "macd_length": 7
+                },
+                "params_str": "{\"fast_length\": 30, \"macd_length\": 7, \"slow_length\": 93}",
+                "metrics": {
+                    "sharpe": 0.0,
+                    "pnl": 136.02,
+                    "max_drawdown": 0.0,
+                    "total_trades": 1
+                }
+            },
+            {
+                "params": {
+                    "fast_length": 15,
+                    "slow_length": 39,
+                    "macd_length": 17
+                },
+                "params_str": "{\"fast_length\": 15, \"macd_length\": 17, \"slow_length\": 39}",
+                "metrics": {
+                    "sharpe": 0.0,
+                    "pnl": 208.58,
+                    "max_drawdown": 0.0,
+                    "total_trades": 1
+                }
+            },
+            {
+                "params": {
+                    "fast_length": 12,
+                    "slow_length": 67,
+                    "macd_length": 17
+                },
+                "params_str": "{\"fast_length\": 12, \"macd_length\": 17, \"slow_length\": 67}",
+                "metrics": {
+                    "sharpe": 0.0,
+                    "pnl": 121.19,
+                    "max_drawdown": 0.0,
+                    "total_trades": 1
+                }
+            },
+            {
+                "params": {
+                    "fast_length": 19,
+                    "slow_length": 98,
+                    "macd_length": 16
+                },
+                "params_str": "{\"fast_length\": 19, \"macd_length\": 16, \"slow_length\": 98}",
+                "metrics": {
+                    "sharpe": 0.0,
+                    "pnl": 121.19,
+                    "max_drawdown": 0.0,
+                    "total_trades": 1
+                }
+            }
+        ],
+        "best_params": {
+            "fast_length": 17,
+            "slow_length": 73,
+            "macd_length": 6
+        },
+        "best_score": 0.0
+    }
+}

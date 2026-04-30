@@ -1,0 +1,8 @@
+numpydoc
+sphinx
+sphinx_rtd_theme
+sequana_sphinxext
+pillow
+sphinx_gallery
+sphinx_copybutton
+sphinxcontrib_googleanalytics
